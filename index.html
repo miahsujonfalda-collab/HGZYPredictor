@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AXIS BIG COMMUNITY</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Fira+Code:wght@400;700&display=swap">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body, html {
+            margin: 0; padding: 0; height: 100%; overflow: hidden;
+            font-family: 'Share Tech Mono', 'Fira Code', monospace;
+            background: #000;
+        }
+
+        iframe {
+            width: 100%; height: 100%; border: none;
+            position: absolute; z-index: 1;
+        }
+
+        /* ========== PREDICTION BOX ========== */
+        #predictionBox {
+            position: fixed;
+            bottom: 25px;
+            right: 15px;
+            width: 180px;
+            z-index: 99999;
+            cursor: grab;
+            user-select: none;
+            text-align: center;
+            border-radius: 14px;
+            background: #0a0a12;
+            border: 2px solid #0f0;
+            box-shadow:
+                0 0 8px rgba(0, 255, 0, 0.25),
+                0 0 25px rgba(0, 255, 0, 0.08),
+                inset 0 0 30px rgba(0, 255, 0, 0.03);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            overflow: hidden;
+        }
+
+        #predictionBox:hover {
+            transform: scale(1.03);
+            box-shadow:
+                0 0 12px rgba(0, 255, 0, 0.35),
+                0 0 35px rgba(0, 255, 0, 0.12),
+                inset 0 0 30px rgba(0, 255, 0, 0.05);
+        }
+
+        /* Scanline overlay */
+        #predictionBox::after {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: repeating-linear-gradient(
+                0deg,
+                transparent,
+                transparent 2px,
+                rgba(0, 255, 0, 0.015) 2px,
+                rgba(0, 255, 0, 0.015) 4px
+            );
+            pointer-events: none;
+            z-index: 100;
+            border-radius: 14px;
+        }
+
+        #innerBox {
+            background: linear-gradient(170deg, #0a0e14 0%, #0d1117 40%, #0a0a12 100%);
+            border-radius: 12px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Matrix rain lines inside box */
+        #innerBox::before {
+            content: '01001 10110 01101 00111 10010 11001 00101 11010';
+            position: absolute;
+            top: -10px; left: -10px;
+            width: 220%;
+            font-size: 8px;
+            color: rgba(0, 255, 0, 0.04);
+            font-family: 'Fira Code', monospace;
+            word-break: break-all;
+            line-height: 1.4;
+            pointer-events: none;
+            z-index: 0;
+            animation: matrixScroll 20s linear infinite;
+        }
+
+        @keyframes matrixScroll {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(-30px); }
+        }
+
+        /* ========== PROFILE IMAGE (Toggle Button) ========== */
+        #profileToggle {
+            position: relative;
+            z-index: 5;
+            cursor: pointer;
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            overflow: hidden;
+            border: 2px solid #0f0;
+            box-shadow:
+                0 0 10px rgba(0, 255, 0, 0.4),
+                0 0 25px rgba(0, 255, 0, 0.15);
+            transition: all 0.4s ease;
+            margin: 4px auto;
+            flex-shrink: 0;
+        }
+
+        #profileToggle:hover {
+            box-shadow:
+                0 0 15px rgba(0, 255, 0, 0.6),
+                0 0 35px rgba(0, 255, 0, 0.25);
+            transform: scale(1.08);
+        }
+
+        #profileToggle img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        /* Status ring around profile image */
+        #profileToggle::after {
+            content: '';
+            position: absolute;
+            top: -4px; left: -4px;
+            width: calc(100% + 8px);
+            height: calc(100% + 8px);
+            border-radius: 50%;
+            border: 2px dashed rgba(0, 255, 0, 0.3);
+            animation: spinRing 8s linear infinite;
+            pointer-events: none;
+        }
+
+        @keyframes spinRing {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Status indicator */
+        #statusBadge {
+            font-family: 'Fira Code', monospace;
+            font-size: 8px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin: 6px 0 2px;
+            padding: 2px 10px;
+            border-radius: 4px;
+            position: relative;
+            z-index: 5;
+            transition: all 0.4s ease;
+        }
+
+        #statusBadge.off {
+            color: #ff003c;
+            background: rgba(255, 0, 60, 0.1);
+            border: 1px solid rgba(255, 0, 60, 0.3);
+            text-shadow: 0 0 6px rgba(255, 0, 60, 0.5);
+        }
+
+        #statusBadge.on {
+            color: #0f0;
+            background: rgba(0, 255, 0, 0.1);
+            border: 1px solid rgba(0, 255, 0, 0.3);
+            text-shadow: 0 0 6px rgba(0, 255, 0, 0.5);
+        }
+
+        /* Tap hint text */
+        #tapHint {
+            font-size: 7px;
+            color: rgba(0, 255, 0, 0.35);
+            font-family: 'Fira Code', monospace;
+            letter-spacing: 1px;
+            margin-bottom: 2px;
+            position: relative;
+            z-index: 5;
+            animation: blink 2s infinite;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        /* ========== LOGIN FORM ========== */
+        #loginForm {
+            padding: 6px;
+            position: relative;
+            z-index: 5;
+            display: none;
+        }
+
+        #loginForm .title {
+            color: #0f0;
+            font-size: 10px;
+            margin-bottom: 6px;
+            font-weight: 700;
+            font-family: 'Fira Code', monospace;
+            text-shadow: 0 0 8px rgba(0, 255, 0, 0.5);
+            letter-spacing: 2px;
+        }
+
+        #loginForm .title::before { content: '> '; color: #0f0; }
+
+        #loginForm input {
+            width: 120px;
+            padding: 7px 10px;
+            border-radius: 6px;
+            border: 1px solid rgba(0, 255, 0, 0.3);
+            background: rgba(0, 15, 0, 0.6);
+            color: #0f0;
+            text-align: center;
+            margin-bottom: 6px;
+            font-size: 12px;
+            font-family: 'Fira Code', monospace;
+            transition: all 0.3s ease;
+            box-shadow: inset 0 0 10px rgba(0, 255, 0, 0.05);
+        }
+
+        #loginForm input::placeholder {
+            color: rgba(0, 255, 0, 0.3);
+            font-size: 10px;
+        }
+
+        #loginForm input:focus {
+            outline: none;
+            border-color: #0f0;
+            box-shadow: 0 0 12px rgba(0, 255, 0, 0.2), inset 0 0 10px rgba(0, 255, 0, 0.08);
+        }
+
+        #loginForm button {
+            padding: 7px 20px;
+            font-size: 10px;
+            border-radius: 6px;
+            border: 1px solid #0f0;
+            background: rgba(0, 255, 0, 0.1);
+            color: #0f0;
+            font-weight: 700;
+            cursor: pointer;
+            font-family: 'Fira Code', monospace;
+            letter-spacing: 2px;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+        }
+
+        #loginForm button:hover {
+            background: rgba(0, 255, 0, 0.2);
+            box-shadow: 0 0 15px rgba(0, 255, 0, 0.3);
+            transform: translateY(-1px);
+        }
+
+        /* ========== PREDICTION UI ========== */
+        #predictionUI {
+            width: 100%;
+            display: none;
+            position: relative;
+        }
+
+        /* Terminal header bar */
+        .terminal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 4px 8px;
+            background: rgba(0, 255, 0, 0.06);
+            border-bottom: 1px solid rgba(0, 255, 0, 0.15);
+            border-radius: 6px 6px 0 0;
+            margin: 0 -2px;
+            position: relative;
+            z-index: 5;
+        }
+
+        .terminal-dots {
+            display: flex;
+            gap: 4px;
+        }
+
+        .terminal-dots span {
+            width: 6px; height: 6px;
+            border-radius: 50%;
+        }
+
+        .terminal-dots span:nth-child(1) { background: #ff003c; box-shadow: 0 0 4px #ff003c; }
+        .terminal-dots span:nth-child(2) { background: #ffbe0b; box-shadow: 0 0 4px #ffbe0b; }
+        .terminal-dots span:nth-child(3) { background: #0f0; box-shadow: 0 0 4px #0f0; }
+
+        .terminal-title {
+            font-size: 7px;
+            color: rgba(0, 255, 0, 0.5);
+            font-family: 'Fira Code', monospace;
+            letter-spacing: 1px;
+        }
+
+        /* Timer section */
+        .top-info {
+            display: flex;
+            justify-content: center;
+            width: 100%;
+            font-size: 10px;
+            color: #aaa;
+            padding: 6px 0 4px;
+            border-bottom: 1px solid rgba(0, 255, 0, 0.1);
+            position: relative;
+            z-index: 5;
+        }
+
+        #timer-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Orbitron', monospace;
+            font-size: 22px;
+            font-weight: 900;
+            color: #0f0;
+            text-shadow: 0 0 8px #0f0, 0 0 20px rgba(0, 255, 0, 0.3);
+            transition: all 0.05s ease-out;
+        }
+
+        #timer-container.flash {
+            color: #ff003c;
+            text-shadow: 0 0 10px #ff003c, 0 0 25px rgba(255, 0, 60, 0.5);
+        }
+
+        #timer-label {
+            font-size: 8px;
+            color: rgba(0, 255, 0, 0.5);
+            margin-right: 6px;
+            text-shadow: none;
+            font-family: 'Fira Code', monospace;
+            letter-spacing: 1px;
+        }
+
+        /* Big/Small Text */
+        #bsText {
+            font-family: 'Orbitron', monospace;
+            font-size: 18px;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            margin: 6px 0;
+            display: block;
+            position: relative;
+            z-index: 5;
+            animation: glitchPulse 3s infinite;
+        }
+
+        @keyframes glitchPulse {
+            0%, 100% { opacity: 1; transform: translateX(0); }
+            2% { transform: translateX(-2px); }
+            4% { transform: translateX(2px); }
+            6% { transform: translateX(0); }
+            50% { opacity: 0.85; }
+        }
+
+        .big {
+            color: #0f0;
+            text-shadow: 0 0 10px #0f0, 0 0 25px rgba(0, 255, 0, 0.4);
+        }
+
+        .small {
+            color: #ff003c;
+            text-shadow: 0 0 10px #ff003c, 0 0 25px rgba(255, 0, 60, 0.4);
+        }
+
+        /* Numbers Container */
+        .numbers-container {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            margin: 6px 0 4px;
+            position: relative;
+            z-index: 5;
+        }
+
+        .num-box {
+            background: rgba(0, 15, 0, 0.5);
+            padding: 5px 8px;
+            border-radius: 6px;
+            font-family: 'Orbitron', monospace;
+            font-size: 22px;
+            font-weight: 900;
+            min-width: 32px;
+            border: 1px solid;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .num-box::before {
+            content: '';
+            position: absolute;
+            top: 0; left: -100%;
+            width: 100%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+            transition: left 0.5s ease;
+        }
+
+        .num-box:hover::before { left: 100%; }
+
+        .green {
+            color: #0f0;
+            border-color: rgba(0, 255, 0, 0.4);
+            text-shadow: 0 0 8px #0f0;
+            box-shadow: 0 0 10px rgba(0, 255, 0, 0.2), inset 0 0 8px rgba(0, 255, 0, 0.05);
+        }
+
+        .red {
+            color: #ff003c;
+            border-color: rgba(255, 0, 60, 0.4);
+            text-shadow: 0 0 8px #ff003c;
+            box-shadow: 0 0 10px rgba(255, 0, 60, 0.2), inset 0 0 8px rgba(255, 0, 60, 0.05);
+        }
+
+        .violet {
+            color: #bf00ff;
+            border-color: rgba(191, 0, 255, 0.4);
+            text-shadow: 0 0 8px #bf00ff;
+            box-shadow: 0 0 10px rgba(191, 0, 255, 0.2), inset 0 0 8px rgba(191, 0, 255, 0.05);
+        }
+
+        .label {
+            font-size: 7px;
+            color: rgba(0, 255, 0, 0.4);
+            margin-top: 3px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            font-family: 'Fira Code', monospace;
+        }
+
+        /* Command line footer */
+        .cmd-footer {
+            font-size: 7px;
+            color: rgba(0, 255, 0, 0.3);
+            font-family: 'Fira Code', monospace;
+            margin-top: 4px;
+            padding-top: 4px;
+            border-top: 1px solid rgba(0, 255, 0, 0.08);
+            letter-spacing: 1px;
+            position: relative;
+            z-index: 5;
+        }
+
+        .cmd-footer .cursor {
+            display: inline-block;
+            width: 6px;
+            height: 10px;
+            background: #0f0;
+            margin-left: 3px;
+            animation: cursorBlink 1s step-end infinite;
+            vertical-align: middle;
+        }
+
+        @keyframes cursorBlink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        /* Loading overlay */
+        .loading {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(10, 10, 18, 0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            border-radius: 12px;
+        }
+
+        .loading-spinner {
+            width: 28px; height: 28px;
+            border: 2px solid rgba(0, 255, 0, 0.1);
+            border-radius: 50%;
+            border-top-color: #0f0;
+            animation: spin 0.8s linear infinite;
+            box-shadow: 0 0 12px rgba(0, 255, 0, 0.3);
+        }
+
+        .loading-text {
+            font-size: 7px;
+            color: rgba(0, 255, 0, 0.5);
+            font-family: 'Fira Code', monospace;
+            margin-top: 6px;
+            letter-spacing: 2px;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Toast */
+        #toast {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(10, 10, 18, 0.95);
+            color: #ff003c;
+            padding: 10px 24px;
+            border-radius: 6px;
+            display: none;
+            z-index: 100000;
+            font-size: 11px;
+            font-family: 'Fira Code', monospace;
+            border: 1px solid rgba(255, 0, 60, 0.4);
+            box-shadow: 0 0 20px rgba(255, 0, 60, 0.2);
+            font-weight: 700;
+            letter-spacing: 2px;
+        }
+
+        /* Particles */
+        .particle {
+            position: absolute;
+            width: 2px; height: 2px;
+            background: #0f0;
+            border-radius: 50%;
+            opacity: 0;
+            animation: floatUp 5s infinite;
+            z-index: 1;
+        }
+
+        @keyframes floatUp {
+            0% { transform: translateY(0) translateX(0); opacity: 0; }
+            10% { opacity: 0.6; }
+            90% { opacity: 0.6; }
+            100% { transform: translateY(-90px) translateX(30px); opacity: 0; }
+        }
+
+        /* Glitch animation on toggle */
+        @keyframes glitchIn {
+            0% { clip-path: inset(40% 0 61% 0); transform: translateX(-3px); }
+            20% { clip-path: inset(92% 0 1% 0); transform: translateX(3px); }
+            40% { clip-path: inset(43% 0 1% 0); transform: translateX(-2px); }
+            60% { clip-path: inset(25% 0 58% 0); transform: translateX(2px); }
+            80% { clip-path: inset(54% 0 7% 0); transform: translateX(-1px); }
+            100% { clip-path: inset(0 0 0 0); transform: translateX(0); }
+        }
+
+        .glitch-in {
+            animation: glitchIn 0.4s ease-out forwards;
+        }
+    </style>
+</head>
+<body>
+
+<iframe src="https://hgnice.bet/#/register?invitationCode=451231825387"></iframe>
+
+<div id="predictionBox">
+    <div id="innerBox">
+        <!-- Particles -->
+        <div class="particle" style="left:15%; animation-delay:0s;"></div>
+        <div class="particle" style="left:40%; animation-delay:1.5s;"></div>
+        <div class="particle" style="left:65%; animation-delay:3s;"></div>
+        <div class="particle" style="left:85%; animation-delay:0.8s;"></div>
+
+        <!-- Profile Image Toggle -->
+        <div id="profileToggle">
+            <img src="https://i.ibb.co.com/FZXQsw1/26ab89acad7a4ffe10740164a3b36241-1.jpg" alt="XR">
+        </div>
+        <div id="statusBadge" class="off">[ OFFLINE ]</div>
+        <div id="tapHint">tap image to activate</div>
+
+        <!-- Login Form (hidden until toggled on) -->
+        <div id="loginForm">
+            <div class="title">ACCESS TERMINAL</div>
+            <input type="password" id="passwordInput" placeholder="enter key...">
+            <br>
+            <button id="loginBtn">EXECUTE</button>
+        </div>
+
+        <!-- Prediction UI -->
+        <div id="predictionUI">
+            <div class="loading" id="loadingOverlay" style="display:none;">
+                <div class="loading-spinner"></div>
+                <div class="loading-text">DECRYPTING...</div>
+            </div>
+
+            <div class="terminal-header">
+                <div class="terminal-dots">
+                    <span></span><span></span><span></span>
+                </div>
+                <div class="terminal-title">xr_panel.exe</div>
+            </div>
+
+            <div class="top-info">
+                <div id="timer-container">
+                    <span id="timer-label">CYCLE:</span>
+                    <span id="timer">30</span>
+                </div>
+            </div>
+
+            <div id="bsText" class="big">WAIT</div>
+
+            <div class="numbers-container">
+                <div>
+                    <div id="num1" class="num-box green">-</div>
+                    <div class="label">MAIN</div>
+                </div>
+                <div>
+                    <div id="num2" class="num-box red">-</div>
+                    <div class="label">SUPP</div>
+                </div>
+            </div>
+
+            <div class="cmd-footer">
+                root@xr:~$ active<span class="cursor"></span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+    /* ===== STATE ===== */
+    let hackActive = false;
+    let loggedIn = false;
+    let currentCycle = "";
+    let timerInterval = null;
+
+    /* ===== DOM REFS ===== */
+    const timerElement    = document.getElementById("timer");
+    const timerContainer  = document.getElementById("timer-container");
+    const profileToggle   = document.getElementById("profileToggle");
+    const statusBadge     = document.getElementById("statusBadge");
+    const tapHint         = document.getElementById("tapHint");
+    const loginForm       = document.getElementById("loginForm");
+    const predictionUI    = document.getElementById("predictionUI");
+    const loginBtn        = document.getElementById("loginBtn");
+    const passInput       = document.getElementById("passwordInput");
+
+    /* ===== TOGGLE HACK ON/OFF ===== */
+    profileToggle.addEventListener("click", function(e) {
+        e.stopPropagation();
+        hackActive = !hackActive;
+
+        if (hackActive) {
+            statusBadge.textContent = "[ ONLINE ]";
+            statusBadge.className = "on";
+            tapHint.textContent = "tap to deactivate";
+
+            if (loggedIn) {
+                predictionUI.style.display = "block";
+                predictionUI.classList.add("glitch-in");
+                setTimeout(function() { predictionUI.classList.remove("glitch-in"); }, 500);
+                loginForm.style.display = "none";
+                startTimer();
+            } else {
+                loginForm.style.display = "block";
+                loginForm.classList.add("glitch-in");
+                setTimeout(function() { loginForm.classList.remove("glitch-in"); }, 500);
+            }
+        } else {
+            statusBadge.textContent = "[ OFFLINE ]";
+            statusBadge.className = "off";
+            tapHint.textContent = "tap image to activate";
+            loginForm.style.display = "none";
+            predictionUI.style.display = "none";
+            stopTimer();
+        }
+    });
+
+    /* ===== LOGIN ===== */
+    loginBtn.addEventListener("click", function() {
+        if (passInput.value === "XRPANEL") {
+            loggedIn = true;
+            loginForm.style.display = "none";
+            predictionUI.style.display = "block";
+            predictionUI.classList.add("glitch-in");
+            setTimeout(function() { predictionUI.classList.remove("glitch-in"); }, 500);
+
+            currentCycle = getCurrentCycle();
+            updatePrediction();
+            startTimer();
+        } else {
+            showToast("ACCESS DENIED");
+        }
+    });
+
+    passInput.addEventListener("keypress", function(e) {
+        if (e.key === "Enter") { loginBtn.click(); }
+    });
+
+    /* ===== PREDICTION LOGIC ===== */
+    function getPrediction() {
+        var r = Math.random();
+        var bigSmall = (r > 0.5) ? "BIG" : "SMALL";
+        var n1, n2;
+
+        if (bigSmall === "BIG") {
+            n1 = Math.floor(Math.random() * 5) + 5;
+            do { n2 = Math.floor(Math.random() * 5) + 5; } while (n1 === n2);
+        } else {
+            n1 = Math.floor(Math.random() * 5);
+            do { n2 = Math.floor(Math.random() * 5); } while (n1 === n2);
+        }
+
+        return {
+            bigSmall: bigSmall,
+            n1: { val: n1, color: getColor(n1) },
+            n2: { val: n2, color: getColor(n2) }
+        };
+    }
+
+    function getColor(num) {
+        if (num === 0 || num === 5) return "violet";
+        return (num % 2 === 0) ? "red" : "green";
+    }
+
+    function updatePrediction() {
+        document.getElementById("loadingOverlay").style.display = "flex";
+
+        setTimeout(function() {
+            var res = getPrediction();
+
+            var bs = document.getElementById("bsText");
+            bs.innerText = res.bigSmall;
+            bs.className = (res.bigSmall === "BIG") ? "big" : "small";
+
+            var box1 = document.getElementById("num1");
+            box1.innerText = res.n1.val;
+            box1.className = "num-box " + res.n1.color;
+
+            var box2 = document.getElementById("num2");
+            box2.innerText = res.n2.val;
+            box2.className = "num-box " + res.n2.color;
+
+            document.getElementById("loadingOverlay").style.display = "none";
+        }, 1000);
+    }
+
+    /* ===== TIMER ===== */
+    function getCurrentCycle() {
+        var now = new Date();
+        var totalSeconds = Math.floor(now.getTime() / 1000);
+        return Math.floor(totalSeconds / 30);
+    }
+
+    function getRemainingTime() {
+        var now = new Date();
+        var seconds = now.getSeconds();
+        var milliseconds = now.getMilliseconds();
+        var remainingSeconds = 30 - (seconds % 30);
+        var remainingMilliseconds = 1000 - milliseconds;
+        var totalRemainingMs = (remainingSeconds - 1) * 1000 + remainingMilliseconds;
+        return Math.ceil(totalRemainingMs / 1000);
+    }
+
+    function updateTimer() {
+        var remainingTime = getRemainingTime();
+
+        if (timerElement.innerText !== String(remainingTime).padStart(2, '0')) {
+            timerContainer.classList.add("flash");
+            setTimeout(function() { timerContainer.classList.remove("flash"); }, 100);
+        }
+
+        timerElement.innerText = String(remainingTime).padStart(2, '0');
+
+        var newCycle = getCurrentCycle();
+        if (newCycle !== currentCycle) {
+            currentCycle = newCycle;
+            updatePrediction();
+        }
+    }
+
+    function startTimer() {
+        if (!timerInterval) {
+            currentCycle = getCurrentCycle();
+            updateTimer();
+            timerInterval = setInterval(updateTimer, 100);
+        }
+    }
+
+    function stopTimer() {
+        if (timerInterval) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+        }
+    }
+
+    /* ===== TOAST ===== */
+    function showToast(msg) {
+        var t = document.getElementById("toast");
+        t.innerText = msg;
+        t.style.display = "block";
+        setTimeout(function() { t.style.display = "none"; }, 2000);
+    }
+
+    /* ===== DRAG ===== */
+    var box = document.getElementById("predictionBox");
+    var isDragging = false, startX, startY, iLeft, iTop;
+
+    function startDrag(e) {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'BUTTON' || e.target.closest('#profileToggle')) {
+            return;
+        }
+        isDragging = true;
+        var c = e.touches ? e.touches[0] : e;
+        startX = c.clientX;
+        startY = c.clientY;
+        iLeft = box.offsetLeft;
+        iTop = box.offsetTop;
+        box.style.cursor = 'grabbing';
+        if (e.touches) e.preventDefault();
+    }
+
+    function moveDrag(e) {
+        if (!isDragging) return;
+        if (e.touches) e.preventDefault();
+        var c = e.touches ? e.touches[0] : e;
+        box.style.left = (iLeft + c.clientX - startX) + "px";
+        box.style.top = (iTop + c.clientY - startY) + "px";
+        box.style.right = "auto";
+        box.style.bottom = "auto";
+    }
+
+    function endDrag() {
+        isDragging = false;
+        box.style.cursor = 'grab';
+    }
+
+    box.addEventListener("mousedown", startDrag);
+    document.addEventListener("mousemove", moveDrag);
+    document.addEventListener("mouseup", endDrag);
+    box.addEventListener("touchstart", startDrag, { passive: false });
+    document.addEventListener("touchmove", moveDrag, { passive: false });
+    document.addEventListener("touchend", endDrag);
+</script>
+</body>
+</html>
